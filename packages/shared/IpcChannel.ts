@@ -102,6 +102,17 @@ export enum IpcChannel {
   AgentMessage_PersistExchange = 'agent-message:persist-exchange',
   AgentMessage_GetHistory = 'agent-message:get-history',
 
+  // agent schedules
+  AgentSchedule_Create = 'agent-schedule:create',
+  AgentSchedule_Update = 'agent-schedule:update',
+  AgentSchedule_Delete = 'agent-schedule:delete',
+  AgentSchedule_List = 'agent-schedule:list',
+  AgentSchedule_Get = 'agent-schedule:get',
+  AgentSchedule_Pause = 'agent-schedule:pause',
+  AgentSchedule_Resume = 'agent-schedule:resume',
+  AgentSchedule_ListRuns = 'agent-schedule:list-runs',
+  AgentSchedule_Trigger = 'agent-schedule:trigger',
+
   AgentToolPermission_Request = 'agent-tool-permission:request',
   AgentToolPermission_Response = 'agent-tool-permission:response',
   AgentToolPermission_Result = 'agent-tool-permission:result',

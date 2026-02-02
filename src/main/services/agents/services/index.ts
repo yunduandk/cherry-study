@@ -6,11 +6,15 @@
  */
 
 // Service classes
+export { AgentSchedulerService } from './AgentSchedulerService'
+export { AgentScheduleService } from './AgentScheduleService'
 export { AgentService } from './AgentService'
 export { SessionMessageService } from './SessionMessageService'
 export { SessionService } from './SessionService'
 
 // Service instances (singletons)
+export { agentSchedulerService } from './AgentSchedulerService'
+export { agentScheduleService } from './AgentScheduleService'
 export { agentService } from './AgentService'
 export { sessionMessageService } from './SessionMessageService'
 export { sessionService } from './SessionService'

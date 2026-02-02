@@ -65,6 +65,97 @@
         "failed": "Failed to list agents."
       }
     },
+    "scheduler": {
+      "create": {
+        "label": "Create schedule",
+        "success": "Schedule created"
+      },
+      "daily": {
+        "required": "Please select a time"
+      },
+      "delete": {
+        "content": "Are you sure you want to delete this schedule?",
+        "error": "Failed to delete schedule",
+        "success": "Schedule deleted",
+        "title": "Delete schedule"
+      },
+      "edit": "Edit schedule",
+      "empty": "No schedules yet",
+      "fixed": {
+        "label": "Fixed time"
+      },
+      "interval": {
+        "label": "Interval",
+        "min": "Interval must be greater than 0",
+        "required": "Please enter an interval"
+      },
+      "last": "Last",
+      "load": {
+        "error": "Failed to load schedules"
+      },
+      "logs": {
+        "error": "Failed to open logs folder",
+        "open": "Open logs folder"
+      },
+      "mode": {
+        "daily": "Daily",
+        "interval": "Interval",
+        "weekly": "Weekly"
+      },
+      "next": "Next",
+      "pause": {
+        "label": "Pause",
+        "success": "Schedule paused"
+      },
+      "prompt": {
+        "label": "Prompt",
+        "required": "Please enter a prompt"
+      },
+      "resume": {
+        "label": "Resume",
+        "success": "Schedule resumed"
+      },
+      "runs": {
+        "empty": "No runs yet",
+        "error": "Failed to load run history",
+        "label": "Runs",
+        "view": {
+          "label": "View output",
+          "missing": "No output to view"
+        }
+      },
+      "save": {
+        "error": "Failed to save schedule"
+      },
+      "session": {
+        "label": "Session ID (optional)",
+        "placeholder": "Leave empty to create a new session"
+      },
+      "status": {
+        "active": "Active",
+        "disabled": "Disabled",
+        "error": "Failed to update schedule status",
+        "label": "Status",
+        "paused": "Paused"
+      },
+      "title": "Scheduled runs",
+      "trigger": {
+        "error": "Failed to trigger",
+        "label": "Trigger",
+        "success": "Triggered"
+      },
+      "update": {
+        "success": "Schedule updated"
+      },
+      "weekly": {
+        "day": {
+          "required": "Please select a weekday"
+        },
+        "time": {
+          "required": "Please select a time"
+        }
+      }
+    },
     "server": {
       "error": {
         "not_running": "The API server is enabled but not running properly."
@@ -186,6 +277,9 @@
         "uninstalling": "Uninstalling..."
       },
       "prompt": "Prompt Settings",
+      "scheduler": {
+        "tab": "Scheduler"
+      },
       "tooling": {
         "mcp": {
           "description": "Connect MCP servers to unlock additional tools you can approve above.",

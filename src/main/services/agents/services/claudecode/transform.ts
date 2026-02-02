@@ -124,7 +124,7 @@ export function transformSDKMessageToStreamParts(sdkMessage: SDKMessage, state: 
     case 'system':
       return handleSystemMessage(sdkMessage)
     case 'result':
-      return handleResultMessage(sdkMessage)
+      return handleResultMessage(sdkMessage, state)
     default:
       logger.warn('Unknown SDKMessage type', { type: (sdkMessage as any).type })
       return []
@@ -145,12 +145,17 @@ function handleAssistantMessage(
   const providerMetadata = sdkMessageToProviderMetadata(message)
   const content = message.message.content
   const isStreamingActive = state.hasActiveStep()
+  const shouldSkipText = state.hasEmittedText()
 
   if (typeof content === 'string') {
+    if (shouldSkipText) {
+      return chunks
+    }
     const sanitizedContent = stripLocalCommandTags(content)
     if (!sanitizedContent) {
       return chunks
     }
+    state.markTextEmitted()
 
     if (!isStreamingActive) {
       state.beginStep()
@@ -190,6 +195,9 @@ function handleAssistantMessage(
   for (const block of content) {
     switch (block.type) {
       case 'text': {
+        if (shouldSkipText) {
+          break
+        }
         const sanitizedText = stripLocalCommandTags(block.text)
         if (sanitizedText) {
           textBlocks.push(sanitizedText)
@@ -213,6 +221,7 @@ function handleAssistantMessage(
   if (!combinedText) {
     return chunks
   }
+  state.markTextEmitted()
 
   if (!isStreamingActive) {
     const id = message.uuid?.toString() || generateMessageId()
@@ -458,7 +467,7 @@ function handleStreamEvent(
     case 'content_block_stop': {
       const block = state.closeBlock(event.index)
       if (!block) {
-        logger.warn('Received content_block_stop for unknown index', { index: event.index })
+        logger.debug('Received content_block_stop for unknown index', { index: event.index })
         break
       }
 
@@ -591,19 +600,42 @@ function handleContentBlockDelta(
 ): void {
   switch (delta.type) {
     case 'text_delta': {
-      const block = state.appendTextDelta(index, delta.text)
+      const block = state.getTextBlock(index)
       if (!block) {
         logger.warn('Received text_delta for unknown block', { index })
         return
       }
-      block.text = stripLocalCommandTags(block.text)
-      if (!block.text) {
+      const rawDeltaText = stripLocalCommandTags(delta.text ?? '')
+      if (!rawDeltaText) {
         break
       }
+      // Some Claude Code SDK streams send cumulative text in each delta.
+      // Emit only the incremental part to avoid duplicate content in the UI.
+      const previousText = block.text
+      let deltaText = rawDeltaText
+      let nextText = previousText
+      if (previousText.length === 0) {
+        nextText = rawDeltaText
+      } else {
+        const commonPrefixLength = getCommonPrefixLength(previousText, rawDeltaText)
+        const cumulativeThreshold = Math.max(1, Math.floor(previousText.length * 0.8))
+        const isCumulative = rawDeltaText.length >= previousText.length && commonPrefixLength >= cumulativeThreshold
+        if (isCumulative) {
+          deltaText = rawDeltaText.slice(commonPrefixLength)
+          nextText = rawDeltaText
+        } else {
+          nextText = previousText + rawDeltaText
+        }
+      }
+      block.text = nextText
+      if (!deltaText) {
+        break
+      }
+      state.markTextEmitted()
       chunks.push({
         type: 'text-delta',
         id: block.id,
-        text: block.text,
+        text: deltaText,
         providerMetadata
       })
       break
@@ -692,7 +724,10 @@ function handleSystemMessage(message: Extract<SDKMessage, { type: 'system' }>): 
  * Successful runs yield a `finish` frame with aggregated usage metrics, while
  * failures are surfaced as `error` frames.
  */
-function handleResultMessage(message: Extract<SDKMessage, { type: 'result' }>): AgentStreamPart[] {
+function handleResultMessage(
+  message: Extract<SDKMessage, { type: 'result' }>,
+  state: ClaudeStreamState
+): AgentStreamPart[] {
   const chunks: AgentStreamPart[] = []
 
   let usage: LanguageModelUsage | undefined
@@ -705,6 +740,50 @@ function handleResultMessage(message: Extract<SDKMessage, { type: 'result' }>): 
   }
 
   if (message.subtype === 'success') {
+    const resultText = typeof message.result === 'string' ? stripLocalCommandTags(message.result) : ''
+    if (resultText && !state.hasEmittedText()) {
+      const textId = message.uuid?.toString() || generateMessageId()
+      if (!state.hasActiveStep()) {
+        state.beginStep()
+        chunks.push({
+          type: 'start-step',
+          request: { body: '' },
+          warnings: []
+        })
+      }
+      state.markTextEmitted()
+      chunks.push(
+        {
+          type: 'text-start',
+          id: textId,
+          providerMetadata: sdkMessageToProviderMetadata(message)
+        },
+        {
+          type: 'text-delta',
+          id: textId,
+          text: resultText,
+          providerMetadata: sdkMessageToProviderMetadata(message)
+        },
+        {
+          type: 'text-end',
+          id: textId,
+          providerMetadata: sdkMessageToProviderMetadata(message)
+        },
+        {
+          type: 'finish-step',
+          response: {
+            id: message.uuid,
+            timestamp: new Date(),
+            modelId: ''
+          },
+          usage: usage ?? emptyUsage,
+          finishReason: 'stop',
+          providerMetadata: sdkMessageToProviderMetadata(message)
+        }
+      )
+      state.resetStep()
+      logger.info('Emitted assistant text from Claude Code result payload', { sessionId: message.session_id })
+    }
     chunks.push({
       type: 'finish',
       totalUsage: usage ?? emptyUsage,
@@ -757,6 +836,17 @@ function convertUsage(
  */
 function mapStopReason(reason: BetaStopReason): FinishReason {
   return finishReasonMapping[reason] ?? 'unknown'
+}
+
+function getCommonPrefixLength(a: string, b: string): number {
+  const maxLength = Math.min(a.length, b.length)
+  let i = 0
+  for (; i < maxLength; i += 1) {
+    if (a[i] !== b[i]) {
+      break
+    }
+  }
+  return i
 }
 
 /**

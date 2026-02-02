@@ -65,6 +65,97 @@
         "failed": "获取智能体列表失败"
       }
     },
+    "scheduler": {
+      "create": {
+        "label": "新增调度",
+        "success": "调度已创建"
+      },
+      "daily": {
+        "required": "请选择时间"
+      },
+      "delete": {
+        "content": "确认删除该调度？",
+        "error": "删除调度失败",
+        "success": "调度已删除",
+        "title": "删除调度"
+      },
+      "edit": "编辑调度",
+      "empty": "暂无调度",
+      "fixed": {
+        "label": "定点时间"
+      },
+      "interval": {
+        "label": "间隔",
+        "min": "间隔必须大于 0",
+        "required": "请输入间隔"
+      },
+      "last": "上次",
+      "load": {
+        "error": "加载调度失败"
+      },
+      "logs": {
+        "error": "打开日志目录失败",
+        "open": "打开日志目录"
+      },
+      "mode": {
+        "daily": "每天",
+        "interval": "间隔",
+        "weekly": "每周"
+      },
+      "next": "下次",
+      "pause": {
+        "label": "暂停",
+        "success": "调度已暂停"
+      },
+      "prompt": {
+        "label": "提示词",
+        "required": "请输入提示词"
+      },
+      "resume": {
+        "label": "恢复",
+        "success": "调度已恢复"
+      },
+      "runs": {
+        "empty": "暂无运行记录",
+        "error": "加载运行记录失败",
+        "label": "运行记录",
+        "view": {
+          "label": "查看输出",
+          "missing": "暂无可查看的输出"
+        }
+      },
+      "save": {
+        "error": "保存调度失败"
+      },
+      "session": {
+        "label": "会话ID(可选)",
+        "placeholder": "留空则自动创建新会话"
+      },
+      "status": {
+        "active": "启用",
+        "disabled": "禁用",
+        "error": "更新调度状态失败",
+        "label": "状态",
+        "paused": "暂停"
+      },
+      "title": "定时运行",
+      "trigger": {
+        "error": "触发失败",
+        "label": "触发",
+        "success": "已触发运行"
+      },
+      "update": {
+        "success": "调度已更新"
+      },
+      "weekly": {
+        "day": {
+          "required": "请选择星期"
+        },
+        "time": {
+          "required": "请选择时间"
+        }
+      }
+    },
     "server": {
       "error": {
         "not_running": "API 服务器已启用但未正常运行。"
@@ -186,6 +277,9 @@
         "uninstalling": "卸载中..."
       },
       "prompt": "提示词设置",
+      "scheduler": {
+        "tab": "定时运行"
+      },
       "tooling": {
         "mcp": {
           "description": "连接 MCP 服务器即可解锁更多可在上方预先授权的工具。",

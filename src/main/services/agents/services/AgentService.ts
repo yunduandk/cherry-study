@@ -1,6 +1,8 @@
+import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { loggerService } from '@logger'
+import { getAgentPluginWorkdir, resolveAgentPluginWorkdir } from '@main/services/agents/plugins/pluginPaths'
 import { pluginService } from '@main/services/agents/plugins/PluginService'
 import { getDataPath } from '@main/utils'
 import type {
@@ -94,19 +96,14 @@ export class AgentService extends BaseService {
     agent.allowed_tools = this.normalizeAllowedTools(agent.allowed_tools, agent.tools, legacyIdMap)
 
     // Load installed_plugins from cache file instead of database
-    const workdir = agent.accessible_paths?.[0]
-    if (workdir) {
-      try {
-        agent.installed_plugins = await pluginService.listInstalledFromCache(workdir)
-      } catch (error) {
-        // Log error but don't fail the request
-        logger.warn(`Failed to load installed plugins for agent ${id}`, {
-          workdir,
-          error: error instanceof Error ? error.message : String(error)
-        })
-        agent.installed_plugins = []
-      }
-    } else {
+    try {
+      const workdir = await resolveAgentPluginWorkdir(agent.id, agent.accessible_paths?.[0])
+      agent.installed_plugins = await pluginService.listInstalledFromCache(workdir)
+    } catch (error) {
+      // Log error but don't fail the request
+      logger.warn(`Failed to load installed plugins for agent ${id}`, {
+        error: error instanceof Error ? error.message : String(error)
+      })
       agent.installed_plugins = []
     }
 
@@ -199,6 +196,20 @@ export class AgentService extends BaseService {
   async deleteAgent(id: string): Promise<boolean> {
     const database = await this.getDatabase()
     const result = await database.delete(agentsTable).where(eq(agentsTable.id, id))
+
+    if (result.rowsAffected > 0) {
+      const agentDir = getAgentPluginWorkdir(id)
+      try {
+        await fs.rm(agentDir, { recursive: true, force: true })
+        logger.info('Removed agent data directory', { agentId: id, agentDir })
+      } catch (error) {
+        logger.warn('Failed to remove agent data directory', {
+          agentId: id,
+          agentDir,
+          error: error instanceof Error ? error.message : String(error)
+        })
+      }
+    }
 
     return result.rowsAffected > 0
   }

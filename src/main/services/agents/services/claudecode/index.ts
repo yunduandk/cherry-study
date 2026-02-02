@@ -1,7 +1,6 @@
 // src/main/services/agents/services/claudecode/index.ts
 import { EventEmitter } from 'node:events'
 import { createRequire } from 'node:module'
-import path from 'node:path'
 
 import type {
   CanUseTool,
@@ -16,6 +15,7 @@ import { loggerService } from '@logger'
 import { config as apiConfigService } from '@main/apiServer/config'
 import { validateModelId } from '@main/apiServer/utils'
 import { isWin } from '@main/constant'
+import { resolveAgentClaudeConfigDir } from '@main/services/agents/plugins/pluginPaths'
 import { configManager } from '@main/services/ConfigManager'
 import { autoDiscoverGitBash } from '@main/utils/process'
 import getLoginShellEnvironment from '@main/utils/shell-env'
@@ -124,6 +124,8 @@ class ClaudeCodeService implements AgentServiceInterface {
       modelInfo.provider.anthropicApiHost?.trim() || modelInfo.provider.apiHost
     )
 
+    const claudeConfigDir = await resolveAgentClaudeConfigDir(session.agent_id, session.accessible_paths?.[0])
+
     const env = {
       ...loginShellEnvWithoutProxies,
       // TODO: fix the proxy api server
@@ -140,10 +142,10 @@ class ClaudeCodeService implements AgentServiceInterface {
       ANTHROPIC_DEFAULT_HAIKU_MODEL: modelInfo.modelId,
       ELECTRON_RUN_AS_NODE: '1',
       ELECTRON_NO_ATTACH_CONSOLE: '1',
-      // Set CLAUDE_CONFIG_DIR to app's userData directory to avoid path encoding issues
-      // on Windows when the username contains non-ASCII characters (e.g., Chinese characters)
-      // This prevents the SDK from using the user's home directory which may have encoding problems
-      CLAUDE_CONFIG_DIR: path.join(app.getPath('userData'), '.claude'),
+      // Set CLAUDE_CONFIG_DIR to a per-agent directory under app userData to avoid path encoding
+      // issues on Windows when the username contains non-ASCII characters (e.g., Chinese characters).
+      // This prevents the SDK from using the user's home directory which may have encoding problems.
+      CLAUDE_CONFIG_DIR: claudeConfigDir,
       ...(customGitBashPath ? { CLAUDE_CODE_GIT_BASH_PATH: customGitBashPath } : {})
     }
 
@@ -449,6 +451,8 @@ class ClaudeCodeService implements AgentServiceInterface {
     let hasCompleted = false
     const startTime = Date.now()
     const streamState = new ClaudeStreamState({ agentSessionId: sessionId })
+    let emittedChunks = 0
+    let loggedFirstChunk = false
 
     try {
       for await (const message of query({ prompt: promptStream, options })) {
@@ -512,8 +516,21 @@ class ClaudeCodeService implements AgentServiceInterface {
           }
         }
 
+        if (message.type === 'result' && message.subtype === 'success') {
+          const hasResultText = typeof (message as any).result === 'string' && (message as any).result.length > 0
+          logger.info('Claude Code SDK result received', {
+            sessionId,
+            subtype: message.subtype,
+            hasResultText
+          })
+        }
         const chunks = transformSDKMessageToStreamParts(message, streamState)
         for (const chunk of chunks) {
+          emittedChunks += 1
+          if (!loggedFirstChunk) {
+            loggedFirstChunk = true
+            logger.info('Claude Code SDK emitted stream chunk', { sessionId, chunkType: chunk.type })
+          }
           stream.emit('data', {
             type: 'chunk',
             chunk
@@ -535,8 +552,15 @@ class ClaudeCodeService implements AgentServiceInterface {
 
       logger.debug('SDK query completed successfully', {
         duration,
-        messageCount: jsonOutput.length
+        messageCount: jsonOutput.length,
+        chunkCount: emittedChunks
       })
+      if (emittedChunks === 0) {
+        logger.warn('Claude Code SDK completed without stream chunks', {
+          sessionId,
+          messageCount: jsonOutput.length
+        })
+      }
 
       stream.emit('data', {
         type: 'complete'

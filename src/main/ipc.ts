@@ -36,6 +36,7 @@ import type { ProxyConfig } from 'electron'
 import { BrowserWindow, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron'
 import fontList from 'font-list'
 
+import { agentSchedulerService, agentScheduleService } from './services/agents'
 import { agentMessageRepository } from './services/agents/database'
 import { PluginService } from './services/agents/plugins/PluginService'
 import { apiServerService } from './services/ApiServerService'
@@ -268,6 +269,88 @@ export async function registerIpc(mainWindow: BrowserWindow, app: Electron.App) 
       }
     }
   )
+
+  ipcMain.handle(IpcChannel.AgentSchedule_Create, async (_event, payload) => {
+    try {
+      return await agentScheduleService.createSchedule(payload)
+    } catch (error) {
+      logger.error('Failed to create agent schedule', error as Error)
+      throw error
+    }
+  })
+
+  ipcMain.handle(IpcChannel.AgentSchedule_Get, async (_event, { id }: { id: string }) => {
+    try {
+      return await agentScheduleService.getSchedule(id)
+    } catch (error) {
+      logger.error('Failed to get agent schedule', error as Error)
+      throw error
+    }
+  })
+
+  ipcMain.handle(IpcChannel.AgentSchedule_List, async (_event, payload) => {
+    try {
+      return await agentScheduleService.listSchedules(payload)
+    } catch (error) {
+      logger.error('Failed to list agent schedules', error as Error)
+      throw error
+    }
+  })
+
+  ipcMain.handle(IpcChannel.AgentSchedule_Update, async (_event, { id, updates }: { id: string; updates: any }) => {
+    try {
+      return await agentScheduleService.updateSchedule(id, updates)
+    } catch (error) {
+      logger.error('Failed to update agent schedule', error as Error)
+      throw error
+    }
+  })
+
+  ipcMain.handle(IpcChannel.AgentSchedule_Delete, async (_event, { id }: { id: string }) => {
+    try {
+      return await agentScheduleService.deleteSchedule(id)
+    } catch (error) {
+      logger.error('Failed to delete agent schedule', error as Error)
+      throw error
+    }
+  })
+
+  ipcMain.handle(IpcChannel.AgentSchedule_Pause, async (_event, { id }: { id: string }) => {
+    try {
+      return await agentScheduleService.setScheduleStatus(id, 'paused')
+    } catch (error) {
+      logger.error('Failed to pause agent schedule', error as Error)
+      throw error
+    }
+  })
+
+  ipcMain.handle(IpcChannel.AgentSchedule_Resume, async (_event, { id }: { id: string }) => {
+    try {
+      return await agentScheduleService.setScheduleStatus(id, 'active')
+    } catch (error) {
+      logger.error('Failed to resume agent schedule', error as Error)
+      throw error
+    }
+  })
+
+  ipcMain.handle(IpcChannel.AgentSchedule_ListRuns, async (_event, payload) => {
+    try {
+      return await agentScheduleService.listRuns(payload)
+    } catch (error) {
+      logger.error('Failed to list agent schedule runs', error as Error)
+      throw error
+    }
+  })
+
+  ipcMain.handle(IpcChannel.AgentSchedule_Trigger, async (_event, { schedule_id }: { schedule_id: string }) => {
+    try {
+      await agentSchedulerService.triggerSchedule(schedule_id)
+      return { success: true }
+    } catch (error) {
+      logger.error('Failed to trigger agent schedule', error as Error)
+      return { success: false, error: normalizeError(error).message }
+    }
+  })
 
   //only for mac
   if (isMac) {

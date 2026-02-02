@@ -17,6 +17,7 @@ import * as path from 'path'
 import { AgentService } from '../services/AgentService'
 import { PluginCacheStore } from './PluginCacheStore'
 import { PluginInstaller } from './PluginInstaller'
+import { getAgentPluginWorkdir, resolveAgentPluginWorkdir } from './pluginPaths'
 
 const logger = loggerService.withContext('PluginService')
 
@@ -143,9 +144,7 @@ export class PluginService {
     sourceAbsolutePath: string
   }> {
     const agent = await this.getAgentOrThrow(options.agentId)
-    const workdir = this.getWorkdirOrThrow(agent, options.agentId)
-
-    await this.validateWorkdir(agent, workdir)
+    const workdir = await this.resolveAgentPluginWorkdir(agent)
 
     const sourceAbsolutePath = this.cacheStore.resolveSourcePath(options.sourcePath)
 
@@ -265,9 +264,7 @@ export class PluginService {
     logger.info('Uninstalling plugin', options)
 
     const agent = await this.getAgentOrThrow(options.agentId)
-    const workdir = this.getWorkdirOrThrow(agent, options.agentId)
-
-    await this.validateWorkdir(agent, workdir)
+    const workdir = await this.resolveAgentPluginWorkdir(agent)
 
     if (options.type === 'skill') {
       const sanitizedFolderName = this.sanitizeFolderName(options.filename)
@@ -306,11 +303,15 @@ export class PluginService {
     logger.debug('Listing installed plugins', { agentId })
 
     const agent = await this.getAgentOrThrow(agentId)
+    let workdir: string
 
-    const workdir = agent.accessible_paths?.[0]
-
-    if (!workdir) {
-      logger.warn('Agent has no accessible paths', { agentId })
+    try {
+      workdir = await this.resolveAgentPluginWorkdir(agent)
+    } catch (error) {
+      logger.warn('Failed to resolve plugin workdir for agent', {
+        agentId,
+        error: error instanceof Error ? error.message : String(error)
+      })
       return []
     }
 
@@ -372,9 +373,7 @@ export class PluginService {
     logger.info('Writing plugin content', { agentId, filename, type })
 
     const agent = await this.getAgentOrThrow(agentId)
-    const workdir = this.getWorkdirOrThrow(agent, agentId)
-
-    await this.validateWorkdir(agent, workdir)
+    const workdir = await this.resolveAgentPluginWorkdir(agent)
 
     // Check if plugin is installed
     let installedPlugins = agent.installed_plugins ?? []
@@ -493,41 +492,18 @@ export class PluginService {
     return agent
   }
 
-  private getWorkdirOrThrow(agent: GetAgentResponse, agentId: string): string {
-    const workdir = agent.accessible_paths?.[0]
-    if (!workdir) {
-      throw {
-        type: 'INVALID_WORKDIR',
-        agentId,
-        workdir: '',
-        message: 'Agent has no accessible paths'
-      } as PluginError
-    }
-    return workdir
-  }
-
-  /**
-   * Validate workdir against agent's accessible paths
-   */
-  private async validateWorkdir(agent: GetAgentResponse, workdir: string): Promise<void> {
-    // Verify workdir is in agent's accessible_paths
-    if (!agent.accessible_paths?.includes(workdir)) {
-      throw {
-        type: 'INVALID_WORKDIR',
-        workdir,
-        agentId: agent.id,
-        message: 'Workdir not in agent accessible paths'
-      } as PluginError
-    }
-
-    // Verify workdir exists and is accessible
+  private async resolveAgentPluginWorkdir(agent: GetAgentResponse): Promise<string> {
     try {
-      await fs.promises.access(workdir, fs.constants.R_OK | fs.constants.W_OK)
+      return await resolveAgentPluginWorkdir(agent.id, agent.accessible_paths?.[0])
     } catch (error) {
+      logger.error('Failed to resolve agent plugin workdir', {
+        agentId: agent.id,
+        workdir: getAgentPluginWorkdir(agent.id),
+        error: error instanceof Error ? error.message : String(error)
+      })
       throw {
-        type: 'WORKDIR_NOT_FOUND',
-        workdir,
-        message: 'Workdir does not exist or is not accessible'
+        type: 'PERMISSION_DENIED',
+        path: getAgentPluginWorkdir(agent.id)
       } as PluginError
     }
   }

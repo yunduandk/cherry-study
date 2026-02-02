@@ -65,6 +65,97 @@
         "failed": "無法列出 Agent。"
       }
     },
+    "scheduler": {
+      "create": {
+        "label": "新增調度",
+        "success": "排程已建立"
+      },
+      "daily": {
+        "required": "[to be translated]:Please select a time"
+      },
+      "delete": {
+        "content": "確認刪除此排程？",
+        "error": "刪除排程失敗",
+        "success": "排程已刪除",
+        "title": "刪除排程"
+      },
+      "edit": "編輯排程",
+      "empty": "暫無排程",
+      "fixed": {
+        "label": "[to be translated]:Fixed time"
+      },
+      "interval": {
+        "label": "間隔",
+        "min": "間隔必須大於 0",
+        "required": "請輸入間隔"
+      },
+      "last": "上次",
+      "load": {
+        "error": "載入排程失敗"
+      },
+      "logs": {
+        "error": "打開日誌目錄失敗",
+        "open": "打開日誌目錄"
+      },
+      "mode": {
+        "daily": "[to be translated]:Daily",
+        "interval": "[to be translated]:Interval",
+        "weekly": "[to be translated]:Weekly"
+      },
+      "next": "下次",
+      "pause": {
+        "label": "暫停",
+        "success": "排程已暫停"
+      },
+      "prompt": {
+        "label": "提示詞",
+        "required": "請輸入提示詞"
+      },
+      "resume": {
+        "label": "恢復",
+        "success": "排程已恢復"
+      },
+      "runs": {
+        "empty": "暫無運行記錄",
+        "error": "載入運行記錄失敗",
+        "label": "運行記錄",
+        "view": {
+          "label": "查看輸出",
+          "missing": "暫無可查看的輸出"
+        }
+      },
+      "save": {
+        "error": "保存排程失敗"
+      },
+      "session": {
+        "label": "會話ID(可選)",
+        "placeholder": "留空則自動建立新會話"
+      },
+      "status": {
+        "active": "啟用",
+        "disabled": "停用",
+        "error": "更新排程狀態失敗",
+        "label": "狀態",
+        "paused": "暫停"
+      },
+      "title": "定時運行",
+      "trigger": {
+        "error": "觸發失敗",
+        "label": "觸發",
+        "success": "已觸發運行"
+      },
+      "update": {
+        "success": "排程已更新"
+      },
+      "weekly": {
+        "day": {
+          "required": "[to be translated]:Please select a weekday"
+        },
+        "time": {
+          "required": "[to be translated]:Please select a time"
+        }
+      }
+    },
     "server": {
       "error": {
         "not_running": "API 伺服器已啟用，但運作不正常。"
@@ -186,6 +277,9 @@
         "uninstalling": "解除安裝中..."
       },
       "prompt": "提示設定",
+      "scheduler": {
+        "tab": "定時運行"
+      },
       "tooling": {
         "mcp": {
           "description": "連線 MCP 伺服器即可解鎖更多可在上方預先授權的工具。",

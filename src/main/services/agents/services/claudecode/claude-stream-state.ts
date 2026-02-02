@@ -87,6 +87,7 @@ export class ClaudeStreamState {
   private pendingUsage: PendingUsageState = {}
   private pendingToolCalls = new Map<string, PendingToolCall>()
   private stepActive = false
+  private textEmitted = false
 
   constructor(options: ClaudeStreamStateOptions) {
     this.logger = loggerService.withContext('ClaudeStreamState')
@@ -101,6 +102,14 @@ export class ClaudeStreamState {
 
   hasActiveStep(): boolean {
     return this.stepActive
+  }
+
+  markTextEmitted(): void {
+    this.textEmitted = true
+  }
+
+  hasEmittedText(): boolean {
+    return this.textEmitted
   }
 
   /** Creates a text block placeholder so future deltas can accumulate into it. */
@@ -151,6 +160,14 @@ export class ClaudeStreamState {
 
   getBlock(index: number): BlockState | undefined {
     return this.blocksByIndex.get(index)
+  }
+
+  getTextBlock(index: number): TextBlockState | undefined {
+    const block = this.blocksByIndex.get(index)
+    if (!block || block.kind !== 'text') {
+      return undefined
+    }
+    return block
   }
 
   getFirstOpenTextBlock(): TextBlockState | undefined {

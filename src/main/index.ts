@@ -15,7 +15,7 @@ import { isDev, isLinux, isWin } from './constant'
 import process from 'node:process'
 
 import { registerIpc } from './ipc'
-import { agentService } from './services/agents'
+import { agentSchedulerService, agentService } from './services/agents'
 import { apiServerService } from './services/ApiServerService'
 import { appMenuService } from './services/AppMenuService'
 import { configManager } from './services/ConfigManager'
@@ -41,13 +41,15 @@ import { isOvmsSupported } from './services/OvmsManager'
 
 const logger = loggerService.withContext('MainEntry')
 
-// enable local crash reports
-crashReporter.start({
-  companyName: 'CherryHQ',
-  productName: 'CherryStudio',
-  submitURL: '',
-  uploadToServer: false
-})
+// enable local crash reports (disable in dev to avoid crashpad startup failures)
+if (!isDev && process.env['CHERRYSTUDIO_DISABLE_CRASH_REPORTER'] !== '1') {
+  crashReporter.start({
+    companyName: 'CherryHQ',
+    productName: 'CherryStudio',
+    submitURL: '',
+    uploadToServer: false
+  })
+}
 
 /**
  * Disable hardware acceleration if setting is enabled
@@ -169,6 +171,7 @@ if (!app.requestSingleInstanceLock()) {
 
     await registerIpc(mainWindow, app)
     localTransferService.startDiscovery({ resetList: true })
+    agentSchedulerService.start()
 
     replaceDevtoolsFont(mainWindow)
 
@@ -269,6 +272,7 @@ if (!app.requestSingleInstanceLock()) {
     try {
       await mcpService.cleanup()
       await apiServerService.stop()
+      await agentSchedulerService.stop()
     } catch (error) {
       logger.warn('Error cleaning up MCP service:', error as Error)
     }

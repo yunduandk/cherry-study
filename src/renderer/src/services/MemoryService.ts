@@ -1,7 +1,7 @@
 import { loggerService } from '@logger'
 import { getModel } from '@renderer/hooks/useModel'
 import store from '@renderer/store'
-import { selectMemoryConfig } from '@renderer/store/memory'
+import { selectGlobalMemoryEnabled, selectMemoryConfig } from '@renderer/store/memory'
 import type {
   AddMemoryOptions,
   AssistantMessage,
@@ -31,6 +31,7 @@ interface SearchResult {
 class MemoryService {
   private static instance: MemoryService | null = null
   private currentUserId: string = 'default-user'
+  private hasWarnedMissingEmbeddingModel = false
 
   constructor() {
     this.init()
@@ -207,8 +208,21 @@ class MemoryService {
         return
       }
 
-      const memoryConfig = selectMemoryConfig(store.getState())
+      const state = store.getState()
+      const memoryEnabled = selectGlobalMemoryEnabled(state)
+      if (!memoryEnabled) {
+        return
+      }
+
+      const memoryConfig = selectMemoryConfig(state)
       const embeddingModel = memoryConfig.embeddingModel
+      if (!embeddingModel?.id || !embeddingModel?.provider) {
+        if (!this.hasWarnedMissingEmbeddingModel) {
+          logger.warn('Memory config missing embedding model, skipping update')
+          this.hasWarnedMissingEmbeddingModel = true
+        }
+        return
+      }
 
       // Get knowledge base params for memory
       const { embedApiClient: embeddingApiClient } = getKnowledgeBaseParams({

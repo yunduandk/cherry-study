@@ -18,7 +18,9 @@ import { IpcChannel } from '@shared/IpcChannel'
 import type { Notification } from '@types'
 import type {
   AddMemoryOptions,
+  AgentScheduleEntity,
   AssistantMessage,
+  CreateAgentScheduleRequest,
   FileListResponse,
   FileMetadata,
   FileUploadResponse,
@@ -26,6 +28,10 @@ import type {
   KnowledgeBaseParams,
   KnowledgeItem,
   KnowledgeSearchResult,
+  ListAgentRunsRequest,
+  ListAgentRunsResponse,
+  ListAgentSchedulesRequest,
+  ListAgentSchedulesResponse,
   MCPServer,
   MemoryConfig,
   MemoryListOptions,
@@ -40,6 +46,8 @@ import type {
   StopApiServerStatusResult,
   SupportedOcrFile,
   ThemeMode,
+  TriggerAgentScheduleRequest,
+  UpdateAgentScheduleRequest,
   WebDavConfig
 } from '@types'
 import type { OpenDialogOptions } from 'electron'
@@ -588,6 +596,25 @@ const api = {
         ipcRenderer.removeListener(IpcChannel.ApiServer_Ready, listener)
       }
     }
+  },
+  agentScheduler: {
+    createSchedule: (payload: CreateAgentScheduleRequest): Promise<AgentScheduleEntity> =>
+      ipcRenderer.invoke(IpcChannel.AgentSchedule_Create, payload),
+    getSchedule: (id: string): Promise<AgentScheduleEntity | null> =>
+      ipcRenderer.invoke(IpcChannel.AgentSchedule_Get, { id }),
+    listSchedules: (payload: ListAgentSchedulesRequest = {}): Promise<ListAgentSchedulesResponse> =>
+      ipcRenderer.invoke(IpcChannel.AgentSchedule_List, payload),
+    updateSchedule: (id: string, updates: UpdateAgentScheduleRequest): Promise<AgentScheduleEntity | null> =>
+      ipcRenderer.invoke(IpcChannel.AgentSchedule_Update, { id, updates }),
+    deleteSchedule: (id: string): Promise<boolean> => ipcRenderer.invoke(IpcChannel.AgentSchedule_Delete, { id }),
+    pauseSchedule: (id: string): Promise<AgentScheduleEntity | null> =>
+      ipcRenderer.invoke(IpcChannel.AgentSchedule_Pause, { id }),
+    resumeSchedule: (id: string): Promise<AgentScheduleEntity | null> =>
+      ipcRenderer.invoke(IpcChannel.AgentSchedule_Resume, { id }),
+    listRuns: (payload: ListAgentRunsRequest = {}): Promise<ListAgentRunsResponse> =>
+      ipcRenderer.invoke(IpcChannel.AgentSchedule_ListRuns, payload),
+    trigger: (payload: TriggerAgentScheduleRequest): Promise<{ success: boolean; error?: string }> =>
+      ipcRenderer.invoke(IpcChannel.AgentSchedule_Trigger, payload)
   },
   claudeCodePlugin: {
     listAvailable: (): Promise<PluginResult<ListAvailablePluginsResult>> =>

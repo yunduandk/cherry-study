@@ -65,6 +65,97 @@
         "failed": "Échec de la liste des agents."
       }
     },
+    "scheduler": {
+      "create": {
+        "label": "[to be translated]:Create schedule",
+        "success": "[to be translated]:Schedule created"
+      },
+      "daily": {
+        "required": "[to be translated]:Please select a time"
+      },
+      "delete": {
+        "content": "[to be translated]:Are you sure you want to delete this schedule?",
+        "error": "[to be translated]:Failed to delete schedule",
+        "success": "[to be translated]:Schedule deleted",
+        "title": "[to be translated]:Delete schedule"
+      },
+      "edit": "[to be translated]:Edit schedule",
+      "empty": "[to be translated]:No schedules yet",
+      "fixed": {
+        "label": "[to be translated]:Fixed time"
+      },
+      "interval": {
+        "label": "[to be translated]:Interval",
+        "min": "[to be translated]:Interval must be greater than 0",
+        "required": "[to be translated]:Please enter an interval"
+      },
+      "last": "[to be translated]:Last",
+      "load": {
+        "error": "[to be translated]:Failed to load schedules"
+      },
+      "logs": {
+        "error": "[to be translated]:Failed to open logs folder",
+        "open": "[to be translated]:Open logs folder"
+      },
+      "mode": {
+        "daily": "[to be translated]:Daily",
+        "interval": "[to be translated]:Interval",
+        "weekly": "[to be translated]:Weekly"
+      },
+      "next": "[to be translated]:Next",
+      "pause": {
+        "label": "[to be translated]:Pause",
+        "success": "[to be translated]:Schedule paused"
+      },
+      "prompt": {
+        "label": "[to be translated]:Prompt",
+        "required": "[to be translated]:Please enter a prompt"
+      },
+      "resume": {
+        "label": "[to be translated]:Resume",
+        "success": "[to be translated]:Schedule resumed"
+      },
+      "runs": {
+        "empty": "[to be translated]:No runs yet",
+        "error": "[to be translated]:Failed to load run history",
+        "label": "[to be translated]:Runs",
+        "view": {
+          "label": "[to be translated]:View output",
+          "missing": "[to be translated]:No output to view"
+        }
+      },
+      "save": {
+        "error": "[to be translated]:Failed to save schedule"
+      },
+      "session": {
+        "label": "[to be translated]:Session ID (optional)",
+        "placeholder": "[to be translated]:Leave empty to create a new session"
+      },
+      "status": {
+        "active": "[to be translated]:Active",
+        "disabled": "[to be translated]:Disabled",
+        "error": "[to be translated]:Failed to update schedule status",
+        "label": "[to be translated]:Status",
+        "paused": "[to be translated]:Paused"
+      },
+      "title": "[to be translated]:Scheduled runs",
+      "trigger": {
+        "error": "[to be translated]:Failed to trigger",
+        "label": "[to be translated]:Trigger",
+        "success": "[to be translated]:Triggered"
+      },
+      "update": {
+        "success": "[to be translated]:Schedule updated"
+      },
+      "weekly": {
+        "day": {
+          "required": "[to be translated]:Please select a weekday"
+        },
+        "time": {
+          "required": "[to be translated]:Please select a time"
+        }
+      }
+    },
     "server": {
       "error": {
         "not_running": "Le serveur API est activé mais ne fonctionne pas correctement."
@@ -186,6 +277,9 @@
         "uninstalling": "Désinstallation en cours..."
       },
       "prompt": "Paramètres de l'invite",
+      "scheduler": {
+        "tab": "[to be translated]:Scheduler"
+      },
       "tooling": {
         "mcp": {
           "description": "Connectez des serveurs MCP pour débloquer des outils supplémentaires que vous pouvez approuver ci-dessus.",

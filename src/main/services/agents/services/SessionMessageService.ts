@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto'
+
 import { loggerService } from '@logger'
 import type {
+  AgentPersistedMessage,
   AgentSessionMessageEntity,
   CreateSessionMessageRequest,
   GetAgentSessionResponse,
@@ -10,17 +13,26 @@ import { and, desc, eq, not } from 'drizzle-orm'
 
 import { BaseService } from '../BaseService'
 import { sessionMessagesTable } from '../database/schema'
+import { agentMessageRepository } from '../database/sessionMessageRepository'
 import type { AgentStreamEvent } from '../interfaces/AgentStreamInterface'
 import ClaudeCodeService from './claudecode'
 
 const logger = loggerService.withContext('SessionMessageService')
+const SESSION_TOPIC_PREFIX = 'agent-session:'
 
 type SessionStreamResult = {
   stream: ReadableStream<TextStreamPart<Record<string, any>>>
   completion: Promise<{
     userMessage?: AgentSessionMessageEntity
     assistantMessage?: AgentSessionMessageEntity
+    assistantText?: string
+    userText?: string
   }>
+}
+
+type CreateSessionMessageOptions = {
+  persist?: boolean
+  persistMetadata?: Record<string, unknown>
 }
 
 // Ensure errors emitted through SSE are serializable
@@ -55,7 +67,11 @@ class TextStreamAccumulator {
         break
       case 'text-delta':
         if (part.text) {
-          this.textBuffer += part.text
+          if (this.textBuffer && part.text.startsWith(this.textBuffer)) {
+            this.textBuffer = part.text
+          } else {
+            this.textBuffer += part.text
+          }
         }
         break
       case 'text-end': {
@@ -90,6 +106,10 @@ class TextStreamAccumulator {
       default:
         break
     }
+  }
+
+  getText(): string {
+    return this.totalText.trim()
   }
 }
 
@@ -151,18 +171,23 @@ export class SessionMessageService extends BaseService {
   async createSessionMessage(
     session: GetAgentSessionResponse,
     messageData: CreateSessionMessageRequest,
-    abortController: AbortController
+    abortController: AbortController,
+    options?: CreateSessionMessageOptions
   ): Promise<SessionStreamResult> {
-    return await this.startSessionMessageStream(session, messageData, abortController)
+    return await this.startSessionMessageStream(session, messageData, abortController, options)
   }
 
   private async startSessionMessageStream(
     session: GetAgentSessionResponse,
     req: CreateSessionMessageRequest,
-    abortController: AbortController
+    abortController: AbortController,
+    options?: CreateSessionMessageOptions
   ): Promise<SessionStreamResult> {
     const agentSessionId = await this.getLastAgentSessionId(session.id)
     logger.debug('Session Message stream message data:', { message: req, session_id: agentSessionId })
+    const shouldPersist = options?.persist ?? false
+    const topicId = `${SESSION_TOPIC_PREFIX}${session.id}`
+    const persistMetadata = options?.persistMetadata
 
     if (session.agent_type !== 'claude-code') {
       // TODO: Implement support for other agent types
@@ -176,18 +201,101 @@ export class SessionMessageService extends BaseService {
     let resolveCompletion!: (value: {
       userMessage?: AgentSessionMessageEntity
       assistantMessage?: AgentSessionMessageEntity
+      assistantText?: string
+      userText?: string
     }) => void
     let rejectCompletion!: (reason?: unknown) => void
 
     const completion = new Promise<{
       userMessage?: AgentSessionMessageEntity
       assistantMessage?: AgentSessionMessageEntity
+      assistantText?: string
+      userText?: string
     }>((resolve, reject) => {
       resolveCompletion = resolve
       rejectCompletion = reject
     })
 
     let finished = false
+    let persistComplete = false
+
+    const buildMessagePayload = (
+      role: 'user' | 'assistant',
+      content: string,
+      overrides: {
+        askId?: string
+        status?: 'success' | 'error'
+        createdAt?: string
+        agentSessionId?: string
+      } = {}
+    ): AgentPersistedMessage => {
+      const now = overrides.createdAt ?? new Date().toISOString()
+      const messageId = randomUUID()
+      const blockId = randomUUID()
+      const status = (overrides.status ?? 'success') as AgentPersistedMessage['message']['status']
+      const blockStatus = (
+        status === 'error' ? 'error' : 'success'
+      ) as AgentPersistedMessage['blocks'][number]['status']
+      const agentSessionPointer = overrides.agentSessionId ?? (agentSessionId || session.id)
+
+      const message = {
+        id: messageId,
+        role,
+        topicId,
+        assistantId: session.agent_id,
+        createdAt: now,
+        status,
+        blocks: [blockId],
+        askId: overrides.askId,
+        agentSessionId: agentSessionPointer
+      } as AgentPersistedMessage['message']
+
+      const block = {
+        id: blockId,
+        messageId,
+        type: 'main_text',
+        content,
+        createdAt: now,
+        status: blockStatus
+      } as AgentPersistedMessage['blocks'][number]
+
+      return {
+        message,
+        blocks: [block]
+      }
+    }
+
+    const persistExchange = async (assistantText: string, status: 'success' | 'error', errorMessage?: string) => {
+      if (!shouldPersist || persistComplete) {
+        return {}
+      }
+      persistComplete = true
+
+      const userPayload = buildMessagePayload('user', req.content ?? '', {
+        status: 'success'
+      })
+
+      const assistantContent = assistantText || (errorMessage ? `运行失败：${errorMessage}` : '（无文本输出）')
+      const assistantPayload = buildMessagePayload('assistant', assistantContent, {
+        status,
+        askId: userPayload.message.id
+      })
+
+      const exchangeResult = await agentMessageRepository.persistExchange({
+        sessionId: session.id,
+        agentSessionId: assistantPayload.message.agentSessionId ?? '',
+        user: { payload: userPayload, metadata: persistMetadata },
+        assistant: { payload: assistantPayload, metadata: persistMetadata }
+      })
+      if (persistMetadata?.source === 'scheduler') {
+        logger.info('Scheduler output persisted from stream', {
+          sessionId: session.id,
+          agentId: session.agent_id
+        })
+      }
+
+      return exchangeResult
+    }
 
     const cleanup = () => {
       if (finished) return
@@ -219,21 +327,63 @@ export class SessionMessageService extends BaseService {
                 cleanup()
                 const streamError = underlyingError ?? new Error('Stream error')
                 controller.error(streamError)
+                if (shouldPersist) {
+                  try {
+                    const errorText = streamError.message ?? 'Stream error'
+                    await persistExchange(accumulator.getText(), 'error', errorText)
+                  } catch (persistError) {
+                    logger.error('Failed to persist error exchange', persistError as Error)
+                  }
+                }
                 rejectCompletion(serializeError(streamError))
                 break
               }
 
               case 'complete': {
+                const assistantText = accumulator.getText()
+                const userText = req.content ?? ''
                 cleanup()
                 controller.close()
-                resolveCompletion({})
+                if (shouldPersist) {
+                  logger.info('SessionMessageService complete before persist', {
+                    sessionId: session.id,
+                    assistantTextLength: assistantText.length,
+                    userTextLength: userText.length
+                  })
+                }
+                if (shouldPersist) {
+                  try {
+                    logger.info('SessionMessageService persisting exchange', {
+                      sessionId: session.id
+                    })
+                    const persisted = await persistExchange(assistantText, 'success')
+                    logger.info('SessionMessageService persisted exchange', {
+                      sessionId: session.id,
+                      assistantMessageId: persisted.assistantMessage?.id,
+                      userMessageId: persisted.userMessage?.id
+                    })
+                    resolveCompletion({ ...persisted, assistantText, userText })
+                  } catch (persistError) {
+                    logger.error('Failed to persist exchange', persistError as Error)
+                    resolveCompletion({ assistantText, userText })
+                  }
+                } else {
+                  resolveCompletion({ assistantText, userText })
+                }
                 break
               }
 
               case 'cancelled': {
                 cleanup()
                 controller.close()
-                resolveCompletion({})
+                if (shouldPersist) {
+                  try {
+                    await persistExchange(accumulator.getText(), 'error', 'Stream cancelled')
+                  } catch (persistError) {
+                    logger.error('Failed to persist cancelled exchange', persistError as Error)
+                  }
+                }
+                rejectCompletion(serializeError('Stream cancelled'))
                 break
               }
 
